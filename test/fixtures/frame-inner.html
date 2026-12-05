@@ -1,0 +1,15 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>frame-inner</title></head>
+<body style="margin:0;background:#cfe">
+<button id="pay" style="position:absolute;left:100px;top:60px;width:160px;height:44px"
+        onclick="parent.postMessage('hit','*')">PAY</button>
+<input id="q" style="position:absolute;left:100px;top:120px;width:160px;height:30px"
+       oninput="parent.postMessage('typed:' + this.value, '*')">
+<script>
+  // 诊断用：任何一次鼠标按下都回报（哪怕没落在按钮上），用来区分
+  // 「输入根本没进这个 frame」和「进来了但落点偏了」。
+  addEventListener('mousedown', (event) => {
+    parent.postMessage('down:' + Math.round(event.clientX) + ',' + Math.round(event.clientY), '*');
+  }, true);
+</script>
+</body></html>

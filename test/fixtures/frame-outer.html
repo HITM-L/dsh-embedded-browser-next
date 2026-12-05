@@ -1,0 +1,29 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>frame-outer</title></head>
+<body style="margin:0">
+<button id="top" style="position:absolute;left:20px;top:20px;width:120px;height:40px">TOP</button>
+<div style="height:120px"></div>
+<iframe id="f" style="border:0;width:400px;height:260px;display:block" src="about:blank"></iframe>
+<div id="hits"></div><div id="typed"></div><div id="downs"></div>
+<script>
+  // 故意换成另一台主机名：127.0.0.1 与 localhost 是两个源，顶层文档读不进去。
+  document.querySelector('#f').src = 'http://localhost:' + location.port + '/frame-inner.html';
+  window.__hits = 0;
+  window.__downs = [];
+  addEventListener('message', (event) => {
+    if (event.data === 'hit') {
+      window.__hits += 1;
+      document.querySelector('#hits').textContent = String(window.__hits);
+      return;
+    }
+    if (typeof event.data === 'string' && event.data.startsWith('down:')) {
+      window.__downs.push(event.data.slice(5));
+      document.querySelector('#downs').textContent = JSON.stringify(window.__downs);
+      return;
+    }
+    if (typeof event.data === 'string' && event.data.startsWith('typed:')) {
+      document.querySelector('#typed').textContent = event.data.slice(6);
+    }
+  });
+</script>
+</body></html>

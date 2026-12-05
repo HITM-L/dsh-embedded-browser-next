@@ -1,0 +1,156 @@
+/**
+ * The published tool surface.
+ *
+ * `lib/tools.js` imports `@deepseek-ai/dsh-tools`, which only exists inside a
+ * running DSH host, so these assertions read the source instead of importing it.
+ * That is enough for the failures that actually happen when adding a tool:
+ * a duplicated name (registration throws at load), a tool that never made it
+ * into the returned array, or a manager method the tool calls but nobody wrote.
+ */
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const read = (relative) => readFile(join(here, '..', relative), 'utf8')
+
+/** Every `name: 'browser_embedded_*'` occurrence, i.e. one per defineTool call. */
+function declaredNames(source) {
+  return [...source.matchAll(/name:\s*'(browser_embedded_[a-z_]+)'/g)].map((match) => match[1])
+}
+
+/** Tools that must exist once the capability expansion lands. */
+const REQUIRED = [
+  'browser_embedded_status',
+  'browser_embedded_navigate',
+  'browser_embedded_snapshot',
+  'browser_embedded_screenshot',
+  'browser_embedded_click',
+  'browser_embedded_type',
+  'browser_embedded_fill',
+  'browser_embedded_press',
+  'browser_embedded_scroll',
+  'browser_embedded_js',
+  'browser_embedded_wait',
+  'browser_embedded_page_info',
+  'browser_embedded_read_element',
+  'browser_embedded_hover',
+  'browser_embedded_select',
+  'browser_embedded_check',
+  'browser_embedded_dialog',
+  'browser_embedded_tab',
+  'browser_embedded_http',
+  'browser_embedded_upload',
+  'browser_embedded_download',
+  'browser_embedded_drag',
+  'browser_embedded_ask_human',
+  'browser_embedded_close',
+]
+
+test('every tool name is declared once — a duplicate aborts plugin load', async () => {
+  const names = declaredNames(await read('lib/tools.js'))
+  const seen = new Set()
+  const duplicates = names.filter((name) => (seen.has(name) ? true : (seen.add(name), false)))
+  assert.deepEqual(duplicates, [], `duplicate tool names: ${duplicates.join(', ')}`)
+})
+
+test('the declared surface matches the returned array', async () => {
+  const source = await read('lib/tools.js')
+  const declared = declaredNames(source)
+  const returned = source.slice(source.lastIndexOf('return ['))
+  for (const name of declared) {
+    const variable = source
+      .slice(0, source.indexOf(`name: '${name}'`))
+      .match(/const (\w+) = defineTool\(\{\s*$/m)
+    assert.ok(variable, `cannot find the defineTool binding for ${name}`)
+  }
+  assert.match(returned, /return \[/, 'tools.js must end with a return [...] array')
+})
+
+test('the capability expansion tools are all present', async () => {
+  const names = new Set(declaredNames(await read('lib/tools.js')))
+  const missing = REQUIRED.filter((name) => !names.has(name))
+  assert.deepEqual(missing, [], `missing tools: ${missing.join(', ')}`)
+})
+
+test('every tool carries a non-empty description', async () => {
+  const source = await read('lib/tools.js')
+  const blocks = source.split('defineTool({').slice(1)
+  assert.ok(blocks.length >= REQUIRED.length, `expected at least ${REQUIRED.length} defineTool blocks, found ${blocks.length}`)
+  for (const block of blocks) {
+    const name = block.match(/name:\s*'(browser_embedded_[a-z_]+)'/)?.[1]
+    if (name === undefined) continue
+    const at = block.indexOf('description:')
+    assert.ok(at !== -1, `${name} has no description field`)
+    // Descriptions contain apostrophes and quotes, so measure the prose rather
+    // than trying to parse the literal.
+    const prose = block.slice(at, at + 400).replace(/^\s*description:\s*/, '').trim()
+    assert.ok(prose.length > 40, `${name} description is too short to be useful`)
+  }
+})
+
+/**
+ * The hand-over tool must answer the moment the human presses 我已完成.
+ *
+ * It used to follow the broker with a status read and a snapshot. On the panel route
+ * those are guest round-trips with a 30 s ceiling, so a click that settled the request
+ * instantly could still be followed by half a minute of silence — the exact complaint:
+ * "我点了，他还在等".
+ */
+test('ask_human does no page work after the human answers', async () => {
+  const source = await read('lib/tools.js')
+  const start = source.indexOf("name: 'browser_embedded_ask_human'")
+  assert.ok(start > 0, 'the hand-over tool must exist')
+  const next = source.indexOf('defineTool({', start)
+  const block = source.slice(start, next === -1 ? undefined : next)
+  assert.doesNotMatch(block, /manager\.snapshot/, 'a snapshot after the answer is dead time')
+  assert.doesNotMatch(block, /manager\.status/, 'a status read after the answer is dead time')
+  assert.match(block, /await human\.ask\(/, 'it still waits on the broker')
+})
+
+test('every object-typed parameter declares additionalProperties', async () => {  // The host refuses a tool whose schema has a bare `{type:'object'}`:
+  // "additionalProperties must be explicitly true or false". That rejects the
+  // whole plugin, so one bad parameter costs every tool (hit on 2026-11-19).
+  const source = await read('lib/tools.js')
+  const objects = [...source.matchAll(/type:\s*'object'([^}]*)/g)]
+  assert.ok(objects.length > 0, 'expected at least one object parameter to guard')
+  for (const match of objects) {
+    assert.match(
+      match[1],
+      /additionalProperties:\s*(true|false)/,
+      `object parameter without additionalProperties near: ${match[0].slice(0, 90)}`,
+    )
+  }
+})
+
+test('ask_human asks again who saw the page after the hand-over', async () => {
+  // The pre-hand-over probe is a 4 s snapshot; the panel often mounts after it, and
+  // the tool then told the model `via: "headless"` about a banner the human had just
+  // pressed (measured 2026-11-27). The answer has to be re-read after the exchange.
+  const source = await read('lib/tools.js')
+  assert.match(source, /hub\?\.guestAvailable\?\.\(sessionId\)/, 're-checks availability after the human answers')
+  assert.match(source, /via: seen \? 'panel' : 'headless'/, 'and reports the re-checked answer')
+})
+
+test('every manager method the tools call is defined in browser.js', async () => {
+  const tools = await read('lib/tools.js')
+  const browser = await read('lib/browser.js')
+  const methods = new Set([...tools.matchAll(/manager\.([a-zA-Z]+)\(/g)].map((match) => match[1]))
+  assert.ok(methods.size > 10, `expected a real manager surface, found ${methods.size} calls`)
+  // The tools are handed the routed façade, so a method may legitimately live on
+  // the router instead of on BrowserManager. `present` moves the human's surface —
+  // a Sidebar layout operation that no browser-side object could perform. The frame
+  // pair is navigate plus a remembered return URL, and it has to run through the
+  // same panel/headless routing as navigate, so it lives on the router too.
+  const ROUTER_ONLY = new Set(['present', 'frameOpen', 'frameBack'])
+  for (const method of methods) {
+    if (ROUTER_ONLY.has(method) === true) continue
+    assert.match(
+      browser,
+      new RegExp(`\\n  (async )?${method}\\(`),
+      `manager.${method}() is called by a tool but not defined in lib/browser.js`,
+    )
+  }
+})

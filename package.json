@@ -1,0 +1,62 @@
+{
+  "name": "dsh-embedded-browser-next",
+  "version": "1.0.0",
+  "description": "A browser living inside the DSH host: one tab per session, 26 browser_embedded_* tools, and on-demand Sidebar / Float / Real Window human takeover — logins, 2FA, QR codes, and CAPTCHAs included.",
+  "license": "MIT",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "README.md",
+    "README.en.md"
+  ],
+  "engines": {
+    "node": ">=22.19"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": "*",
+    "@deepseek-ai/schemastery": "*"
+  },
+  "dsh": {
+    "engines": {
+      "dsh": ">=0.1.5-rc.2"
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    }
+  },
+  "scripts": {
+    "test": "node --test test/adaptive.test.mjs test/click-text.test.mjs test/click.test.mjs test/client-input.test.mjs test/client-load.test.mjs test/diagnostics.test.mjs test/dialog-guard.test.mjs test/downloads.test.mjs test/external.test.mjs test/frame.test.mjs test/guest-scripts.test.mjs test/handover.test.mjs test/human.test.mjs test/idle-guard.test.mjs test/launch-tab.test.mjs test/layer.test.mjs test/lazy.test.mjs test/live-url.test.mjs test/mjpeg.test.mjs test/native-view.test.mjs test/panel-messages.test.mjs test/path-guard.test.mjs test/present.test.mjs test/recover.test.mjs test/residency.test.mjs test/restore.test.mjs test/router.test.mjs test/routes.test.mjs test/same-tab.test.mjs test/snapshot-window.test.mjs test/stream-health.test.mjs test/target.test.mjs test/tools.surface.test.mjs test/version.test.mjs test/viewport-fit.test.mjs test/window.test.mjs test/ws.test.mjs"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "browser",
+    "embedded-browser",
+    "headless-browser",
+    "lazy-tools",
+    "cdp",
+    "chrome-devtools-protocol",
+    "agent-tools",
+    "human-in-the-loop"
+  ],
+  "author": "LXYCWDMGS <280239685+LXYCWDMGS@users.noreply.github.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LXYCWDMGS/dsh-embedded-browser-next.git"
+  },
+  "homepage": "https://github.com/LXYCWDMGS/dsh-embedded-browser-next#readme",
+  "bugs": {
+    "url": "https://github.com/LXYCWDMGS/dsh-embedded-browser-next/issues"
+  }
+}

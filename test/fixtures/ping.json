@@ -1,0 +1,1 @@
+{ "from": "fixture server", "purpose": "browser_embedded_http 同源抓取演示", "ok": true }

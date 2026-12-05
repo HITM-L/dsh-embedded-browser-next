@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>按文字点击靶场</title>
+<style>
+  body { font-family: system-ui, sans-serif; padding: 24px; line-height: 1.6; }
+  .btn { cursor: pointer; display: inline-block; padding: 8px 16px; border-radius: 6px; background: #3b82f6; color: #fff; }
+  .plain { margin: 12px 0; }
+  .gone { display: none; }
+</style>
+</head>
+<body>
+  <h1>按文字点击靶场</h1>
+
+  <!-- 1 语义控件：既有页面的行为必须保持不变 -->
+  <p><button id="real">真实按钮</button></p>
+
+  <!-- 2 非语义按钮：span + addEventListener，现代站点最常见的写法 -->
+  <div><span class="btn" id="span-btn">新建账户</span></div>
+
+  <!-- 3 div 做的按钮 -->
+  <div class="btn" id="div-btn">新建股票</div>
+
+  <!-- 4 外层容器套内层按钮：命中数必须是 1，不许判成 ambiguous -->
+  <div class="wrap" id="wrap"><span class="btn" id="nested">嵌套按钮</span></div>
+
+  <!-- 5 同名两个：报 ambiguous 并点文档顺序第一个 -->
+  <p><span class="btn dup" id="dup-a">重复操作</span></p>
+  <p><span class="btn dup" id="dup-b">重复操作</span></p>
+
+  <!-- 6 纯展示文字：不该被盲点 -->
+  <p class="plain" id="plain">重置密码</p>
+
+  <!-- 7 标题与按钮同名：第 1 层（语义控件）优先，标题不许搅局 -->
+  <h2 id="heading">同名标题</h2>
+  <p><button id="same-name">同名标题</button></p>
+
+  <!-- 8 隐藏元素不应命中 -->
+  <p class="gone"><span class="btn" id="ghost">隐藏按钮</span></p>
+
+  <p id="log">尚未点击</p>
+
+<script>
+  const log = (text) => { document.getElementById('log').textContent = text }
+  document.getElementById('real').addEventListener('click', () => log('real'))
+  document.getElementById('span-btn').addEventListener('click', () => log('span-btn'))
+  document.getElementById('div-btn').addEventListener('click', () => log('div-btn'))
+  document.getElementById('nested').addEventListener('click', () => log('nested'))
+  document.getElementById('dup-a').addEventListener('click', () => log('dup-a'))
+  document.getElementById('dup-b').addEventListener('click', () => log('dup-b'))
+  document.getElementById('same-name').addEventListener('click', () => log('same-name'))
+  // 这两个只有被"盲点"时才会亮，用来证明我们没盲点
+  document.getElementById('plain').addEventListener('click', () => log('plain-clicked'))
+  document.getElementById('heading').addEventListener('click', () => log('heading-clicked'))
+</script>
+</body>
+</html>

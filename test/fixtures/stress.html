@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>极限测试台</title>
+<style>
+  body { font: 13px/1.5 system-ui, "Segoe UI", sans-serif; margin: 0; padding: 20px 28px 400px; }
+  h2 { font-size: 14px; margin: 24px 0 8px; color: #444; border-bottom: 1px solid #ddd; padding-bottom: 3px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 4px; }
+  .grid button { padding: 2px 6px; font-size: 11px; }
+  #hidden { display: none; }
+  .dup { padding: 3px 8px; background: #eee; margin-right: 4px; }
+  .deep { padding-left: 4px; }
+  #junk { max-height: 80px; overflow: auto; background: #fafafa; border: 1px solid #eee; padding: 6px; font-size: 11px; }
+  #log { font-family: ui-monospace, Consolas, monospace; font-size: 12px; background: #f6f6f6; padding: 8px; border: 1px solid #ddd; white-space: pre-wrap; }
+  #shuffle-box { display: flex; gap: 6px; }
+  .item { padding: 4px 10px; background: #e3f2fd; border-radius: 4px; }
+</style>
+</head>
+<body>
+<h1 id="title">极限测试台</h1>
+<div id="log">ready</div>
+
+<h2>1. 100 个按钮（索引压力）</h2>
+<div class="grid" id="grid"></div>
+
+<h2>2. 会重排的列表（selector 应该活下来）</h2>
+<div id="shuffle-box"></div>
+<button id="shuffle">反转顺序</button>
+<button id="rebuild">销毁重建（innerHTML）</button>
+
+<h2>3. 特殊字符</h2>
+<button id="quote-btn" data-x='he said "hi"'>属性含双引号</button>
+<button id="中文按钮">中文 id</button>
+<button id="a.b:c">带点和冒号的 id</button>
+
+<h2>4. 延迟出现</h2>
+<button id="late">我是 2 秒后才出现的</button>
+
+<h2>5. 隐藏</h2>
+<button id="hidden">你看不见我</button>
+
+<h2>6. 同名元素 ×5</h2>
+<div id="dups"></div>
+
+<h2>7. 深层嵌套</h2>
+<div id="deep"></div>
+
+<h2>8. 大文本（约 60KB）</h2>
+<div id="junk"></div>
+
+<h2>9. 高频 DOM 变更</h2>
+<button id="churn">每 50ms 加一个元素（开）</button>
+<span id="churn-count">0</span>
+
+<h2>10. 滚动容器里的目标</h2>
+<div id="scroller" style="height:80px;overflow:auto;border:1px solid #ccc;padding:6px;">
+  <div style="height:600px;"></div>
+  <button id="deep-target">容器底部按钮</button>
+  <div style="height:600px;"></div>
+</div>
+
+<script>
+const log = (s) => { document.getElementById('log').textContent = s; };
+window.__state = { clicks: 0, shuffleClicks: 0, churn: false, churnCount: 0, last: null };
+
+// 1. 100 buttons
+const grid = document.getElementById('grid');
+for (let i = 0; i < 100; i += 1) {
+  const b = document.createElement('button');
+  b.id = `btn-${i}`;
+  b.textContent = String(i);
+  b.addEventListener('click', () => { window.__state.clicks += 1; window.__state.last = b.id; log('clicked ' + b.id + ' total=' + window.__state.clicks); });
+  grid.append(b);
+}
+
+// 2. shuffle list
+const box = document.getElementById('shuffle-box');
+for (let i = 0; i < 5; i += 1) {
+  const d = document.createElement('div');
+  d.className = 'item';
+  d.id = `item-${i}`;
+  d.tabIndex = 0;
+  d.setAttribute('role', 'button');
+  d.textContent = `item-${i}`;
+  d.addEventListener('click', () => { log('clicked ' + d.id); window.__state.last = d.id; });
+  box.append(d);
+}
+document.getElementById('shuffle').addEventListener('click', () => {
+  window.__state.shuffleClicks += 1;
+  const kids = [...box.children].reverse();
+  box.replaceChildren(...kids);
+  log('shuffled #' + window.__state.shuffleClicks);
+});
+
+// Rebuild destroys and recreates every node, which is what invalidates a
+// snapshot index: the data-dsh-bp-index marker dies with the old node.
+document.getElementById('rebuild').addEventListener('click', () => {
+  window.__state.shuffleClicks += 1;
+  const items = [...box.children].map((child) => ({ id: child.id, label: child.textContent }));
+  box.innerHTML = items
+    .map(({ id, label }) => `<div class="item" id="${id}" tabindex="0" role="button">${label}</div>`)
+    .join('');
+  for (const child of box.children) {
+    child.addEventListener('click', () => { log('clicked ' + child.id); window.__state.last = child.id; });
+  }
+  log('rebuilt');
+});
+
+// 3. special
+document.getElementById('quote-btn').addEventListener('click', () => { window.__state.last = 'quote-btn'; log('clicked quote-btn'); });
+document.getElementById('a.b:c').addEventListener('click', () => { window.__state.last = 'a.b:c'; log('clicked a.b:c'); });
+document.getElementById('中文按钮').addEventListener('click', () => { window.__state.last = '中文按钮'; log('clicked 中文按钮'); });
+
+// 4. late
+setTimeout(() => {
+  const b = document.createElement('button');
+  b.id = 'late-real';
+  b.textContent = '我真的来了';
+  b.addEventListener('click', () => { window.__state.last = 'late-real'; log('clicked late-real'); });
+  document.getElementById('late').replaceWith(b);
+}, 2000);
+
+// 6. dups
+const dups = document.getElementById('dups');
+for (let i = 0; i < 5; i += 1) {
+  const s = document.createElement('span');
+  s.className = 'dup';
+  s.dataset.n = String(i);
+  s.textContent = 'dup' + i;
+  s.addEventListener('click', () => { window.__state.last = 'dup' + i; log('clicked dup' + i); });
+  dups.append(s);
+}
+
+// 7. deep nesting
+let node = document.getElementById('deep');
+for (let i = 0; i < 12; i += 1) {
+  const d = document.createElement('div');
+  d.className = 'deep';
+  node.append(d);
+  node = d;
+}
+const deepBtn = document.createElement('button');
+deepBtn.id = 'deep-btn';
+deepBtn.textContent = '12 层深的按钮';
+deepBtn.addEventListener('click', () => { window.__state.last = 'deep-btn'; log('clicked deep-btn'); });
+node.append(deepBtn);
+
+// 8. junk text
+document.getElementById('junk').textContent = ('lorem ipsum dolor sit amet '.repeat(2200)).slice(0, 60000);
+
+// 9. churn
+document.getElementById('churn').addEventListener('click', () => {
+  window.__state.churn = !window.__state.churn;
+  log('churn ' + (window.__state.churn ? 'on' : 'off'));
+  if (window.__state.churn) tick();
+});
+function tick() {
+  if (!window.__state.churn) return;
+  window.__state.churnCount += 1;
+  document.getElementById('churn-count').textContent = String(window.__state.churnCount);
+  const d = document.createElement('i');
+  d.textContent = '.';
+  grid.prepend(d);
+  setTimeout(tick, 50);
+}
+
+// 10. scroller
+document.getElementById('deep-target').addEventListener('click', () => { window.__state.last = 'deep-target'; log('clicked deep-target'); });
+</script>
+</body>
+</html>

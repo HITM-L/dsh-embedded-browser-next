@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8">
+  <title>HUNT</title>
+  <style>
+    body { font: 14px/1.5 system-ui, sans-serif; padding: 24px; }
+    section { margin-bottom: 20px; }
+    iframe { width: 420px; height: 160px; border: 1px solid #888; }
+    #slider { width: 320px; height: 40px; background: #ddd; touch-action: none; }
+  </style>
+</head>
+<body>
+  <h1>HUNT</h1>
+
+  <section id="frame-section">
+    <h2>跨域 iframe（8898 与本站不同源）</h2>
+    <iframe id="xo" src="http://127.0.0.1:8897/hunt-inner.html"></iframe>
+  </section>
+
+  <section id="form-section">
+    <h2>表单</h2>
+    <label>昵称 <input id="nick" type="text" placeholder="在这里打字"></label>
+    <label><input id="agree" type="checkbox"> 同意</label>
+    <label>选择 <select id="pick"><option value="a">甲</option><option value="b">乙</option></select></label>
+  </section>
+
+  <section id="upload-section">
+    <h2>上传</h2>
+    <input id="files" type="file" multiple>
+    <p id="file-count">未选择</p>
+    <script>
+      document.getElementById('files').addEventListener('change', (event) => {
+        const names = Array.from(event.target.files || []).map((file) => file.name).join(',')
+        document.getElementById('file-count').textContent = names === '' ? '未选择' : names
+      })
+    </script>
+  </section>
+
+  <section id="download-section">
+    <h2>下载</h2>
+    <a id="dl" href="/ping.json" download="ping.json">下载 ping.json</a>
+  </section>
+
+  <section id="drag-section">
+    <h2>拖拽</h2>
+    <div id="slider" draggable="false"><span id="knob" style="display:inline-block;width:40px;height:40px;background:#3b82f6"></span></div>
+    <p id="drag-note">未拖动</p>
+    <script>
+      const slider = document.getElementById('slider')
+      let dragging = false
+      slider.addEventListener('pointerdown', () => { dragging = true })
+      slider.addEventListener('pointerup', () => { dragging = false })
+      slider.addEventListener('pointermove', (event) => {
+        if (!dragging) return
+        const knob = document.getElementById('knob')
+        const left = Math.max(0, Math.min(280, event.offsetX - 20))
+        knob.style.marginLeft = left + 'px'
+        document.getElementById('drag-note').textContent = 'x=' + Math.round(left)
+      })
+    </script>
+  </section>
+</body>
+</html>

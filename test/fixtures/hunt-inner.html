@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8">
+  <title>HUNT INNER</title>
+  <style>body{font:14px/1.5 system-ui,sans-serif;padding:16px}</style>
+</head>
+<body>
+  <h3>跨域里的小页</h3>
+  <button id="inner-btn">里面的按钮</button>
+  <p id="inner-note">还没点</p>
+  <script>
+    document.getElementById('inner-btn').addEventListener('click', () => {
+      document.getElementById('inner-note').textContent = '点了：' + new Date().toISOString()
+    })
+  </script>
+</body>
+</html>
